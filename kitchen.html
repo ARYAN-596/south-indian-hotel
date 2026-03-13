@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>KITCHEN FEED</title>
+    <style>
+        body { font-family: sans-serif; background: #1a1a1a; color: white; padding: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .order-card { background: #2d2d2d; border-radius: 10px; padding: 20px; border-top: 5px solid #ff9800; }
+        .paid-badge { background: #4caf50; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; }
+        button { background: #4caf50; color: white; border: none; padding: 10px; width: 100%; margin-top: 10px; cursor: pointer; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>Live Kitchen Orders</h1>
+    <div class="grid" id="orders"></div>
+
+    <script>
+        const API = "http://localhost:5000"; // Change this to your Render URL later
+
+        async function loadOrders() {
+            const res = await fetch(`${API}/api/kitchen/orders`);
+            const data = await res.json();
+            const container = document.getElementById('orders');
+            container.innerHTML = '';
+
+            data.forEach(order => {
+                const items = order.items.map(i => `<li>${i.name}</li>`).join('');
+                container.innerHTML += `
+                    <div class="order-card">
+                        <div style="display:flex; justify-content:space-between">
+                            <strong>Table ${order.tableId}</strong>
+                            <span class="paid-badge">${order.paid ? 'PAID' : 'CASH'}</span>
+                        </div>
+                        <p>${order.time}</p>
+                        <ul>${items}</ul>
+                        <button onclick="completeOrder(${order.orderId})">Mark Served</button>
+                    </div>
+                `;
+            });
+        }
+
+        async function completeOrder(id) {
+            await fetch(`${API}/api/kitchen/complete`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ orderId: id })
+            });
+            loadOrders();
+        }
+
+        setInterval(loadOrders, 5000);
+        loadOrders();
+    </script>
+</body>
+</html>

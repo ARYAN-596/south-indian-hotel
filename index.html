@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dakshin Delights | Order</title>
+    <style>
+        :root { --primary: #2e7d32; --accent: #ff9800; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: #f9f9f9; padding-bottom: 100px; }
+        header { background: var(--primary); color: white; padding: 15px; text-align: center; position: sticky; top: 0; }
+        .menu-container { padding: 15px; }
+        .item-card { background: white; border-radius: 12px; padding: 15px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .item-info h3 { margin: 0; color: #333; }
+        .price { color: var(--primary); font-weight: bold; }
+        .add-btn { background: var(--accent); color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        .cart-bar { position: fixed; bottom: 0; width: 100%; background: var(--primary); color: white; padding: 20px; text-align: center; display: none; font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h2>Dakshin Delights</h2>
+    <p>Table: <span id="table-no">Scanning...</span></p>
+</header>
+
+<div class="menu-container" id="menu-list"></div>
+
+<div class="cart-bar" id="cart-bar" onclick="processPayment()">
+    Pay & Order (₹<span id="cart-total">0</span>)
+</div>
+
+<script>
+    // --- CONFIGURATION ---
+    const CONFIG = {
+        BACKEND_URL: "http://localhost:5000", // Change this to your Render URL later
+        UPI_ID: "yourname@okaxis",            // Your actual UPI ID
+        HOTEL_NAME: "Dakshin Delights"
+    };
+
+    const menu = [
+        { id: 1, name: "Masala Dosa", price: 90 },
+        { id: 2, name: "Idli Vada (2+1)", price: 70 },
+        { id: 3, name: "Filter Coffee", price: 30 }
+    ];
+
+    let cart = [];
+    const urlParams = new URLSearchParams(window.location.search);
+    const tableId = urlParams.get('table') || "T1";
+    document.getElementById('table-no').innerText = tableId;
+
+    // Load Menu
+    const list = document.getElementById('menu-list');
+    menu.forEach(item => {
+        list.innerHTML += `
+            <div class="item-card">
+                <div class="item-info">
+                    <h3>${item.name}</h3>
+                    <div class="price">₹${item.price}</div>
+                </div>
+                <button class="add-btn" onclick="addToCart('${item.name}', ${item.price})">ADD</button>
+            </div>`;
+    });
+
+    function addToCart(name, price) {
+        cart.push({ name, price });
+        const total = cart.reduce((sum, item) => sum + item.price, 0);
+        document.getElementById('cart-total').innerText = total;
+        document.getElementById('cart-bar').style.display = 'block';
+    }
+
+    function processPayment() {
+        const total = cart.reduce((sum, item) => sum + item.price, 0);
+        const upiUrl = `upi://pay?pa=${CONFIG.UPI_ID}&pn=${encodeURIComponent(CONFIG.HOTEL_NAME)}&am=${total}&cu=INR&tn=Table${tableId}`;
+        
+        // Open UPI App
+        window.location.href = upiUrl;
+
+        // Verify with User
+        setTimeout(async () => {
+            if(confirm("Did you complete the payment?")) {
+                await sendOrder(total);
+            }
+        }, 3000);
+    }
+
+    async function sendOrder(total) {
+        try {
+            const res = await fetch(`${CONFIG.BACKEND_URL}/api/place-order`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tableId, items: cart, total, paid: true })
+            });
+            if(res.ok) {
+                alert("Order Placed Successfully!");
+                cart = [];
+                location.reload();
+            }
+        } catch(e) { alert("Error connecting to server."); }
+    }
+</script>
+</body>
+</html>
